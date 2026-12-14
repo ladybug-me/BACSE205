@@ -119,7 +119,11 @@ for lab in "${labs[@]}"; do
         lab_name="$4"
         cd "$lab_dir"
         if [[ -f "pyproject.toml" ]] && grep -q "pytest" pyproject.toml 2>/dev/null; then
-            uv run python -m pytest tests/ -v
+            if [[ "$suite" == "fast" ]]; then
+                uv run python -m pytest tests/ -v -m "not slow"
+            else
+                uv run python -m pytest tests/ -v
+            fi
             exit $?
         fi
         if [[ -f "tests/run-tests.sh" ]]; then

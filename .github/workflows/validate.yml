@@ -2,7 +2,7 @@ name: AI-ML Validate
 
 on:
   push:
-    branches: ["main", "dev"]
+    branches: ["**"]
   pull_request:
     branches: ["**"]
   workflow_dispatch:
@@ -53,6 +53,7 @@ jobs:
 
   pytest-fast:
     runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

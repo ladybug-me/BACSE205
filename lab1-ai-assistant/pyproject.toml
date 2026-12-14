@@ -17,6 +17,7 @@ ai-assistant = "ai_assistant.main:main"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
+markers = ["slow: marks tests as slow (skipped in --suite fast)"]
 
 [build-system]
 requires = ["setuptools>=61.0"]
