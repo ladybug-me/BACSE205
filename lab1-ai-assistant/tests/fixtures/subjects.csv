@@ -1,0 +1,7 @@
+# Sample subjects for timetable testing
+# Format: name,difficulty,days_until_exam
+Machine Learning,5,3
+Artificial Intelligence,4,7
+Data Mining,3,14
+Computer Vision,4,10
+Natural Language Processing,5,5

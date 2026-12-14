@@ -1,0 +1,6 @@
+# Sample campus sensor readings
+# Format: zone,occupancy_percent,ac_on,lights_on,noise_level,shuttle_available
+Periyar Library,85,true,true,35,true
+SJT Block,0,true,true,10,false
+TT Block,45,true,true,50,true
+PRP Block,90,true,true,60,true

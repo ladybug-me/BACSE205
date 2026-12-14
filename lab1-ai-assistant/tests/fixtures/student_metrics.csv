@@ -1,0 +1,8 @@
+# Sample student metrics for tutor testing
+# Format: label,quiz_score,avg_response_time
+Struggling student,25,110
+Average student,55,65
+Advanced student,88,28
+Borderline Basic,40,90
+Borderline Intermediate,50,70
+Borderline Advanced,80,35
