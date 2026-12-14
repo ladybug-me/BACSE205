@@ -3,8 +3,16 @@ name: AI-ML Validate
 on:
   push:
     branches: ["**"]
+    paths:
+      - '**/*.py'
+      - '**/pyproject.toml'
+      - '**/tests/**'
   pull_request:
     branches: ["**"]
+    paths:
+      - '**/*.py'
+      - '**/pyproject.toml'
+      - '**/tests/**'
   workflow_dispatch:
 
 permissions:
