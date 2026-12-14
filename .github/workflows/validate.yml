@@ -1,0 +1,140 @@
+name: AI-ML Validate
+
+on:
+  push:
+    branches: ["main", "dev"]
+  pull_request:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.x'
+
+      - name: Install lint tools
+        run: pip install flake8
+
+      - name: Python compile check
+        run: |
+          echo "::group::Python compile check"
+          find . -name '*.py' \
+            -not -path './.git/*' \
+            -not -path '*/build/*' \
+            -not -path '*/__pycache__/*' \
+            -print0 | xargs -0 -n1 python3 -m py_compile
+          echo "::endgroup::"
+
+      - name: flake8 lint
+        run: |
+          echo "::group::flake8"
+          find . -name '*.py' \
+            -not -path './.git/*' \
+            -not -path '*/build/*' \
+            -not -path '*/__pycache__/*' \
+            -not -path '*/.venv/*' \
+            -not -path '*/fixtures/*' \
+            -exec flake8 {} + \
+            --max-line-length=120 \
+            --extend-ignore=E402,W503,E501,E203 \
+            --count \
+            --show-source \
+            --statistics
+          echo "::endgroup::"
+
+  pytest-fast:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.x'
+
+      - name: Install uv
+        run: pip install uv
+
+      - name: Install dependencies for all labs
+        run: |
+          for dir in */; do
+            if [[ -f "$dir/pyproject.toml" ]]; then
+              echo "Installing $dir..."
+              cd "$dir" && uv sync --all-extras && cd ..
+            fi
+          done
+
+      - name: Run fast tests via root runner
+        run: |
+          echo "::group::Fast tests (all labs)"
+          bash tests/run-tests.sh --suite fast --timeout 120
+          echo "::endgroup::"
+
+  pytest-full:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.x'
+
+      - name: Install uv
+        run: pip install uv
+
+      - name: Install dependencies for all labs
+        run: |
+          for dir in */; do
+            if [[ -f "$dir/pyproject.toml" ]]; then
+              echo "Installing $dir..."
+              cd "$dir" && uv sync --all-extras && cd ..
+            fi
+          done
+
+      - name: Run all tests via root runner
+        run: |
+          echo "::group::All tests (all labs)"
+          bash tests/run-tests.sh --suite all --timeout 300
+          echo "::endgroup::"
+
+  build-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.x'
+
+      - name: Install uv
+        run: pip install uv
+
+      - name: Build all packages
+        run: |
+          for dir in */; do
+            if [[ -f "$dir/pyproject.toml" ]]; then
+              echo "Building $dir..."
+              cd "$dir" && uv build && cd ..
+            fi
+          done
+
