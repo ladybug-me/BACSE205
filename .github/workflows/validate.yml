@@ -48,12 +48,7 @@ jobs:
             -not -path '*/__pycache__/*' \
             -not -path '*/.venv/*' \
             -not -path '*/fixtures/*' \
-            -exec flake8 {} + \
-            --max-line-length=120 \
-            --extend-ignore=E402,W503,E501,E203 \
-            --count \
-            --show-source \
-            --statistics
+            -exec flake8 --max-line-length=120 --extend-ignore=E402,W503,E501,E203 --count --show-source --statistics {} +
           echo "::endgroup::"
 
   pytest-fast:
