@@ -56,6 +56,11 @@ def generate_timetable(subjects: list[Subject], daily_hours: float, preferred_st
     covered = [s for s in allocations if allocations[s] > 0]
     return Timetable(schedule, daily_hours, covered)
 
+def _format_time(hour: float) -> str:
+    h = int(hour) % 24
+    m = int((hour % 1) * 60)
+    return f"{h:02d}:{m:02d}"
+
 def print_timetable(tt: Timetable):
     from ..ui.styles import console, print_subsection, print_kv, print_table
     
@@ -64,8 +69,10 @@ def print_timetable(tt: Timetable):
     for slot in tt.schedule:
         tag = "BREAK (15 min)" if slot.is_break else slot.subject
         duration = slot.end_hour - slot.start_hour
+        start_fmt = _format_time(slot.start_hour)
+        end_fmt = _format_time(slot.end_hour)
         rows.append([
-            f"{slot.start_hour:.1f}–{slot.end_hour:.1f}",
+            f"{start_fmt}–{end_fmt}",
             f"{duration:.1f}h",
             tag
         ])
