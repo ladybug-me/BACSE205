@@ -1,16 +1,18 @@
 import questionary
 
-from ..ui.styles import console, print_header, print_section, print_subsection, print_kv, print_success, print_error, print_table
+from ..ui.styles import console, print_header, print_section, print_subsection, print_kv, print_success, print_error
 from ..core.models import SensorReading, BuildingZone
 
 SHUTDOWN_THRESHOLD = 0
 OVERCROWD_THRESHOLD = 80
 QUIET_NOISE_THRESHOLD = 40
 
+
 async def run_campus_agent():
     print_header("SMART CAMPUS MANAGEMENT AGENT")
     print_section("Rule-Based Expert System: IF-THEN rules on sensor data")
-    print_subsection(f"Rules: occupancy=0% → shutdown AC/lights | occupancy>{OVERCROWD_THRESHOLD}% → flag | occupancy<{OVERCROWD_THRESHOLD}% & noise≤{QUIET_NOISE_THRESHOLD}dB → quiet space")
+    print_subsection(
+        f"Rules: occupancy=0% → shutdown AC/lights | occupancy>{OVERCROWD_THRESHOLD}% → flag | occupancy<{OVERCROWD_THRESHOLD}% & noise≤{QUIET_NOISE_THRESHOLD}dB → quiet space")
 
     readings = await collect_readings()
     if not readings:
@@ -30,7 +32,11 @@ async def run_campus_agent():
     quiet = recommend_study_space(readings)
     if quiet:
         q_reading = next(r for r in readings if r.zone == quiet)
-        print_success(f"Recommended: {quiet.value} (occ={q_reading.occupancy_percent}%, noise={q_reading.noise_level}dB)")
+        print_success(
+            f"Recommended: {
+                quiet.value} (occ={
+                q_reading.occupancy_percent}%, noise={
+                q_reading.noise_level}dB)")
     else:
         print_error("No suitable quiet space found")
 
@@ -43,6 +49,7 @@ async def run_campus_agent():
         print_kv("Shuttle Status", status)
 
     print_success("Campus analysis complete")
+
 
 async def collect_readings() -> list[SensorReading]:
     readings = []

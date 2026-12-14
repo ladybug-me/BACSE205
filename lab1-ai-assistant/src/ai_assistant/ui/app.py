@@ -1,5 +1,4 @@
 import questionary
-from rich.console import Console
 
 from .styles import console, print_header, print_section, print_success, print_error
 
@@ -16,12 +15,13 @@ MENU_CHOICES = [
     ("5. Exit", "exit"),
 ]
 
+
 async def main_menu():
     while True:
         console.clear()
         print_header("VIT AI ASSISTANT — BACSE205 Assessment 1")
         print_section("Main Menu")
-        
+
         choice = await questionary.select(
             "Select an agent:",
             choices=[questionary.Choice(title, value=val) for title, val in MENU_CHOICES],
@@ -48,8 +48,9 @@ async def main_menu():
                 await run_rule_change_demo()
         except Exception as e:
             print_error(f"Error: {e}")
-        
+
         await questionary.press_any_key_to_continue().ask_async()
+
 
 async def run_rule_change_demo():
     print_header("RULE CHANGE DEMONSTRATION")

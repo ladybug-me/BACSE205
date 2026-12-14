@@ -17,26 +17,34 @@ console = Console(theme=custom_theme)
 
 REG_NO = "25BCE2461"
 
+
 def print_header(title: str):
     console.rule(f"[header]REG_NO: {REG_NO}  |  {title}[/header]")
+
 
 def print_section(title: str):
     console.print(f"\n[accent]▶ {title}[/accent]")
 
+
 def print_subsection(title: str):
     console.print(f"  [subsection]{title}[/subsection]")
+
 
 def print_kv(key: str, value: str, indent: int = 4):
     console.print(f"{' ' * indent}[info]{key}:[/info] {value}")
 
+
 def print_success(msg: str):
     console.print(f"  [success]✓ {msg}[/success]")
+
 
 def print_warning(msg: str):
     console.print(f"  [warning]⚠ {msg}[/warning]")
 
+
 def print_error(msg: str):
     console.print(f"  [error]✗ {msg}[/error]")
+
 
 def print_table(title: str, columns: list, rows: list):
     from rich.table import Table

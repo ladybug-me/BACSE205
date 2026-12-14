@@ -5,6 +5,7 @@ from ..core.models import StudentMetrics, ProficiencyLevel, TutorContent
 
 _model = None
 
+
 def _get_model():
     global _model
     if _model is None:
@@ -18,10 +19,12 @@ def _get_model():
         _model.fit(X, y)
     return _model
 
+
 def classify_level(metrics: StudentMetrics) -> ProficiencyLevel:
     model = _get_model()
     pred = model.predict([[metrics.quiz_score, metrics.avg_response_time]])[0]
     return [ProficiencyLevel.BASIC, ProficiencyLevel.INTERMEDIATE, ProficiencyLevel.ADVANCED][int(pred)]
+
 
 def get_content(subject: str, level: ProficiencyLevel) -> TutorContent:
     content_map = {

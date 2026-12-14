@@ -5,6 +5,7 @@ SHUTDOWN_THRESHOLD = 0
 OVERCROWD_THRESHOLD = 80
 QUIET_NOISE_THRESHOLD = 40
 
+
 def process_readings(readings: list[SensorReading]) -> list[dict]:
     actions = []
     for r in readings:
@@ -14,8 +15,10 @@ def process_readings(readings: list[SensorReading]) -> list[dict]:
             if r.lights_on:
                 actions.append({"action": "TURN_OFF_LIGHTS", "zone": r.zone.value, "reason": f"{r.zone.value} empty"})
         elif r.occupancy_percent > OVERCROWD_THRESHOLD:
-            actions.append({"action": "FLAG_OVERCROWDED", "zone": r.zone.value, "reason": f"{r.occupancy_percent}% occupancy"})
+            actions.append({"action": "FLAG_OVERCROWDED", "zone": r.zone.value,
+                           "reason": f"{r.occupancy_percent}% occupancy"})
     return actions
+
 
 def recommend_study_space(readings: list[SensorReading]) -> Optional[BuildingZone]:
     candidates = [
@@ -25,6 +28,7 @@ def recommend_study_space(readings: list[SensorReading]) -> Optional[BuildingZon
     if not candidates:
         return None
     return min(candidates, key=lambda x: x.occupancy_percent).zone
+
 
 def check_shuttle(readings: list[SensorReading], zone: BuildingZone) -> str:
     for r in readings:

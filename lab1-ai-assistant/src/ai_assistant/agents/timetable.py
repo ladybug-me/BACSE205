@@ -1,7 +1,8 @@
 import questionary
 
-from ..ui.styles import console, print_header, print_section, print_subsection, print_kv, print_success, print_error, print_table
+from ..ui.styles import console, print_header, print_section, print_subsection, print_success, print_error, print_table
 from ..core.models import Subject
+
 
 async def run_timetable_agent():
     print_header("STUDY TIMETABLE RECOMMENDER AGENT")
@@ -36,6 +37,7 @@ async def run_timetable_agent():
     timetable = generate_timetable(subjects, daily_hours, start_time)
     print_timetable(timetable)
     print_success("Timetable generated")
+
 
 async def collect_subjects() -> list[Subject]:
     subjects = []

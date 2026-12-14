@@ -1,7 +1,8 @@
 import questionary
 
-from ..ui.styles import console, print_header, print_section, print_subsection, print_kv, print_success, print_table
-from ..core.models import StudentMetrics, ProficiencyLevel
+from ..ui.styles import print_header, print_section, print_subsection, print_kv, print_success
+from ..core.models import StudentMetrics
+
 
 async def run_tutor_agent():
     print_header("ADAPTIVE AI TUTORING AGENT")

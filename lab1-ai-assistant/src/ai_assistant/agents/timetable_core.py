@@ -1,11 +1,11 @@
 from dataclasses import dataclass
-from typing import Optional
 
 from ..core.models import Subject
 
 MAX_SUBJECT_HOURS = 3.0
 BREAK_TRIGGER_HOURS = 1.5
 BREAK_DURATION_HOURS = 0.25
+
 
 @dataclass
 class TimeSlot:
@@ -14,11 +14,13 @@ class TimeSlot:
     end_hour: float
     is_break: bool = False
 
+
 @dataclass
 class Timetable:
     schedule: list[TimeSlot]
     total_hours: float
     subjects_covered: list[str]
+
 
 def generate_timetable(subjects: list[Subject], daily_hours: float, preferred_start: float = 9.0) -> Timetable:
     if daily_hours <= 0 or not subjects:
@@ -56,14 +58,16 @@ def generate_timetable(subjects: list[Subject], daily_hours: float, preferred_st
     covered = [s for s in allocations if allocations[s] > 0]
     return Timetable(schedule, daily_hours, covered)
 
+
 def _format_time(hour: float) -> str:
     h = int(hour) % 24
     m = int((hour % 1) * 60)
     return f"{h:02d}:{m:02d}"
 
+
 def print_timetable(tt: Timetable):
-    from ..ui.styles import console, print_subsection, print_kv, print_table
-    
+    from ..ui.styles import print_subsection, print_table
+
     print_subsection(f"Total slots: {len(tt.schedule)}, Hours: {tt.total_hours}")
     rows = []
     for slot in tt.schedule:
@@ -88,33 +92,34 @@ def print_timetable(tt: Timetable):
     rows2.append(["Total", f"{total_alloc:.2f}h"])
     print_table("Allocations", ["Subject", "Hours"], rows2)
 
+
 def demo_rule_change():
-    from ..ui.styles import console, print_header, print_section, print_subsection, print_kv
-    
+    from ..ui.styles import print_header, print_section, print_kv
+
     subjects = [
         Subject("ML", 5, 2),
         Subject("AI", 4, 5),
         Subject("DM", 3, 10),
     ]
-    
+
     print_header("RULE CHANGE: MAX_SUBJECT_HOURS_DAILY 3.0 → 2.0")
-    
+
     from .timetable_core import generate_timetable, print_timetable
-    
+
     print_section("BEFORE (cap=3.0)")
     global MAX_SUBJECT_HOURS
     old_max = MAX_SUBJECT_HOURS
     MAX_SUBJECT_HOURS = 3.0
     tt_before = generate_timetable(subjects, 8.0)
     print_timetable(tt_before)
-    
+
     print_section("AFTER (cap=2.0)")
     MAX_SUBJECT_HOURS = 2.0
     tt_after = generate_timetable(subjects, 8.0)
     print_timetable(tt_after)
-    
+
     MAX_SUBJECT_HOURS = old_max
-    
+
     print_section("IMPACT")
     print_kv("Before", "ML=3.0h, AI=2.7h, DM=2.3h (ML dominates)")
     print_kv("After", "ML=2.0h, AI=3.0h, DM=3.0h (balanced)")
