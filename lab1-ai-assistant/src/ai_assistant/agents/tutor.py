@@ -1,6 +1,6 @@
 import questionary
 
-from ..ui.styles import console, print_header, print_section, print_subsection, print_kv, print_success, print_error, print_table
+from ..ui.styles import console, print_header, print_section, print_subsection, print_kv, print_success, print_table
 from ..core.models import StudentMetrics, ProficiencyLevel
 
 async def run_tutor_agent():
