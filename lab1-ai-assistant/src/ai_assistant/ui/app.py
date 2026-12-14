@@ -2,9 +2,8 @@ import questionary
 
 from .styles import console, print_header, print_section, print_success, print_error
 
-from ..agents.timetable import run_timetable_agent
-from ..agents.timetable_core import demo_rule_change
 from ..agents.campus import run_campus_agent
+from ..agents.timetable import demo_rule_change, run_timetable_agent
 from ..agents.tutor import run_tutor_agent
 
 MENU_CHOICES = [
@@ -46,6 +45,8 @@ async def main_menu():
                 await run_tutor_agent()
             elif choice == "rule_change":
                 await run_rule_change_demo()
+        except (KeyboardInterrupt, EOFError):
+            console.print("\n[subtle]Session interrupted. Returning to menu.[/subtle]")
         except Exception as e:
             print_error(f"Error: {e}")
 

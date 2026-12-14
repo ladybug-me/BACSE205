@@ -67,7 +67,7 @@ assert_file_contains() {
         return 0
     fi
     if ! grep -qF -- "$needle" "$path"; then
-        fall "$message ($(basename "$path") does not contain $(printf '%q' "$needle"))"
+        fail "$message ($(basename "$path") does not contain $(printf '%q' "$needle"))"
     fi
 }
 

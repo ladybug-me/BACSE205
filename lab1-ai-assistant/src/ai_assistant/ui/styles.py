@@ -1,5 +1,8 @@
 from rich.console import Console
+from rich.table import Table
 from rich.theme import Theme
+
+from ..core.models import REG_NO
 
 custom_theme = Theme({
     "info": "cyan",
@@ -15,10 +18,8 @@ custom_theme = Theme({
 
 console = Console(theme=custom_theme)
 
-REG_NO = "25BCE2461"
 
-
-def print_header(title: str):
+def print_header(title: str) -> None:
     console.rule(f"[header]REG_NO: {REG_NO}  |  {title}[/header]")
 
 
@@ -46,8 +47,7 @@ def print_error(msg: str):
     console.print(f"  [error]✗ {msg}[/error]")
 
 
-def print_table(title: str, columns: list, rows: list):
-    from rich.table import Table
+def print_table(title: str, columns: list, rows: list) -> None:
     table = Table(title=title, show_header=True, header_style="header")
     for col in columns:
         table.add_column(col)

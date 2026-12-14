@@ -110,37 +110,30 @@ for lab in "${labs[@]}"; do
     output_file="$current_tmp/output.txt"
     
     lab_dir="$REPO_ROOT/$lab"
-    
+
+    runner_cmd=(bash -c '
+        set -euo pipefail
+        lab_dir="$1"
+        suite="$2"
+        timeout_seconds="$3"
+        lab_name="$4"
+        cd "$lab_dir"
+        if [[ -f "pyproject.toml" ]] && grep -q "pytest" pyproject.toml 2>/dev/null; then
+            uv run python -m pytest tests/ -v
+            exit $?
+        fi
+        if [[ -f "tests/run-tests.sh" ]]; then
+            bash tests/run-tests.sh --suite "$suite" --timeout "$timeout_seconds"
+            exit $?
+        fi
+        echo "No test runner found for $lab_name"
+        exit 1
+    ' _ "$lab_dir" "$suite" "$timeout_seconds" "$lab")
+
     if command -v timeout >/dev/null 2>&1; then
-        TMPDIR="$current_tmp" timeout --signal=TERM --kill-after=5 "$timeout_seconds" bash -c "
-            set -euo pipefail
-            cd '$lab_dir'
-            if [[ -f 'pyproject.toml' ]] && grep -q 'ai-assistant' pyproject.toml 2>/dev/null; then
-                uv run python -m pytest tests/ -v
-                exit \$?
-            fi
-            if [[ -f 'tests/run-tests.sh' ]]; then
-                bash tests/run-tests.sh --suite '$suite' --timeout '$timeout_seconds'
-                exit \$?
-            fi
-            echo 'No test runner found for $lab'
-            exit 1
-        " >"$output_file" 2>&1
+        TMPDIR="$current_tmp" timeout --signal=TERM --kill-after=5 "$timeout_seconds" "${runner_cmd[@]}" >"$output_file" 2>&1
     else
-        TMPDIR="$current_tmp" bash -c "
-            set -euo pipefail
-            cd '$lab_dir'
-            if [[ -f 'pyproject.toml' ]] && grep -q 'ai-assistant' pyproject.toml 2>/dev/null; then
-                uv run python -m pytest tests/ -v
-                exit \$?
-            fi
-            if [[ -f 'tests/run-tests.sh' ]]; then
-                bash tests/run-tests.sh --suite '$suite' --timeout '$timeout_seconds'
-                exit \$?
-            fi
-            echo 'No test runner found for $lab'
-            exit 1
-        " >"$output_file" 2>&1
+        TMPDIR="$current_tmp" "${runner_cmd[@]}" >"$output_file" 2>&1
     fi
     status=$?
     output="$(cat "$output_file")"

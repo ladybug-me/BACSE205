@@ -1,234 +1,228 @@
-#!/usr/bin/env python3
-"""
-Automated Test Suite for VIT AI Assistant (Modular)
-BACSE205 Assessment 1
-REG_NO: 25BCE2461
-"""
+"""Unit and fixture-based tests for AI Assistant agents and domain models."""
 
-from ai_assistant.core.models import Subject, SensorReading, BuildingZone, StudentMetrics, ProficiencyLevel
-from ai_assistant.agents.timetable_core import generate_timetable
-from ai_assistant.agents.campus_core import process_readings, recommend_study_space, check_shuttle
+import csv
+from pathlib import Path
+
+import pytest
+
+from ai_assistant.agents.campus_core import check_shuttle, process_readings, recommend_study_space
+from ai_assistant.agents.timetable import demo_rule_change
+from ai_assistant.agents.timetable_core import format_time, generate_timetable
 from ai_assistant.agents.tutor_core import classify_level, get_content
+from ai_assistant.core.models import (
+    BuildingZone,
+    ProficiencyLevel,
+    SensorReading,
+    StudentMetrics,
+    Subject,
+)
+from ai_assistant.core.validation import (
+    parse_finite_float,
+    validate_float_range,
+    validate_int_range,
+    validate_non_empty,
+)
 
-REG_NO = "25BCE2461"
+FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
-def print_test_header(name: str):
-    print(f"\n{'='*70}")
-    print(f"REG_NO: {REG_NO}")
-    print(f"TEST: {name}")
-    print(f"{'='*70}")
 
-def assert_equal(actual, expected, msg=""):
-    if actual != expected:
-        raise AssertionError(f"{msg}: expected {expected}, got {actual}")
+def _load_csv_rows(filename: str) -> list[list[str]]:
+    path = FIXTURES_DIR / filename
+    rows: list[list[str]] = []
+    with path.open(newline="", encoding="utf-8") as handle:
+        for line in handle:
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            rows.extend(csv.reader([stripped]))
+    return rows
+
+
+def test_subject_validation():
+    with pytest.raises(ValueError):
+        Subject("   ", 3, 5)
+    with pytest.raises(ValueError):
+        Subject("ML", 0, 5)
+    with pytest.raises(ValueError):
+        Subject("ML", 6, 5)
+    with pytest.raises(ValueError):
+        Subject("ML", 3, 0)
+
+
+def test_sensor_reading_validation():
+    with pytest.raises(ValueError):
+        SensorReading(BuildingZone.SJT_BLOCK, -1, True, True, 20, False)
+    with pytest.raises(ValueError):
+        SensorReading(BuildingZone.SJT_BLOCK, 101, True, True, 20, False)
+    with pytest.raises(ValueError):
+        SensorReading(BuildingZone.SJT_BLOCK, 50, True, True, -5, False)
+
+
+def test_student_metrics_validation():
+    with pytest.raises(ValueError):
+        StudentMetrics(float("nan"), 30.0)
+    with pytest.raises(ValueError):
+        StudentMetrics(105.0, 30.0)
+    with pytest.raises(ValueError):
+        StudentMetrics(50.0, 0.0)
+    with pytest.raises(ValueError):
+        StudentMetrics(50.0, float("inf"))
+
+
+def test_validation_helpers():
+    assert parse_finite_float(" 12.5 ") == pytest.approx(12.5)
+    assert parse_finite_float("nan") is None
+    assert parse_finite_float("inf") is None
+    assert parse_finite_float("abc") is None
+
+    float_validator = validate_float_range(0.0, 100.0)
+    assert float_validator("0") is True
+    assert float_validator("100") is True
+    assert float_validator("-0.1") is False
+    assert float_validator("100.1") is False
+    assert float_validator("inf") is False
+
+    strict_validator = validate_float_range(0.0, inclusive_min=False)
+    assert strict_validator("0") is False
+    assert strict_validator("0.01") is True
+
+    int_validator = validate_int_range(1, 5)
+    assert int_validator("1") is True
+    assert int_validator("5") is True
+    assert int_validator("0") is False
+    assert int_validator("6") is False
+    assert int_validator("2.5") is False
+
+    assert validate_non_empty("AI") is True
+    assert validate_non_empty("   ") is False
+
 
 def test_timetable_basic():
-    print_test_header("TimetableAgent - Basic Allocation")
     subjects = [Subject("ML", 5, 2), Subject("AI", 4, 5), Subject("DM", 3, 10)]
     tt = generate_timetable(subjects, 6.0)
-    assert_equal(len(tt.schedule) > 0, True)
-    assert_equal(tt.total_hours, 6.0)
-    total = sum(s.end_hour - s.start_hour for s in tt.schedule if not s.is_break)
-    assert_equal(round(total, 1), 6.0)
-    print("  PASSED")
+    assert len(tt.schedule) > 0
+    assert tt.total_hours == pytest.approx(6.0)
+    study_hours = sum(s.end_hour - s.start_hour for s in tt.schedule if not s.is_break)
+    assert study_hours == pytest.approx(6.0)
 
-def test_timetable_zero_hours():
-    print_test_header("TimetableAgent - Zero Hours")
-    tt = generate_timetable([Subject("ML", 5, 2)], 0.0)
-    assert_equal(tt.total_hours, 0.0)
-    assert_equal(len(tt.schedule), 0)
-    print("  PASSED")
 
-def test_timetable_empty_subjects():
-    print_test_header("TimetableAgent - Empty Subjects")
-    tt = generate_timetable([], 6.0)
-    assert_equal(len(tt.schedule), 0)
-    print("  PASSED")
+def test_timetable_zero_hours_and_empty_subjects():
+    tt_zero = generate_timetable([Subject("ML", 5, 2)], 0.0)
+    assert tt_zero.total_hours == 0.0
+    assert tt_zero.schedule == []
 
-def test_timetable_breaks():
-    print_test_header("TimetableAgent - Break Insertion")
-    from ai_assistant.agents.timetable_core import BREAK_TRIGGER_HOURS, BREAK_DURATION_HOURS
+    tt_empty = generate_timetable([], 6.0)
+    assert tt_empty.total_hours == 0.0
+    assert tt_empty.schedule == []
+
+
+def test_timetable_breaks_and_cap_without_global_mutation():
     subjects = [Subject("ML", 5, 1)]
-    # Temporarily adjust for test
-    import ai_assistant.agents.timetable_core as tc
-    old_trigger = tc.BREAK_TRIGGER_HOURS
-    old_dur = tc.BREAK_DURATION_HOURS
-    old_max = tc.MAX_SUBJECT_HOURS
-    tc.BREAK_TRIGGER_HOURS = 1.5
-    tc.BREAK_DURATION_HOURS = 0.25
-    tc.MAX_SUBJECT_HOURS = 5.0
-    try:
-        tt = generate_timetable(subjects, 4.0)
-        breaks = [s for s in tt.schedule if s.is_break]
-        assert_equal(len(breaks) >= 1, True)
-        assert_equal(breaks[0].end_hour - breaks[0].start_hour, 0.25)
-        print("  PASSED")
-    finally:
-        tc.BREAK_TRIGGER_HOURS = old_trigger
-        tc.BREAK_DURATION_HOURS = old_dur
-        tc.MAX_SUBJECT_HOURS = old_max
+    tt = generate_timetable(
+        subjects,
+        4.0,
+        max_subject_hours=5.0,
+        break_trigger_hours=1.5,
+        break_duration_hours=0.25,
+    )
+    breaks = [s for s in tt.schedule if s.is_break]
+    assert len(breaks) >= 1
+    assert breaks[0].end_hour - breaks[0].start_hour == pytest.approx(0.25)
 
-def test_timetable_max_cap():
-    print_test_header("TimetableAgent - Max Subject Cap")
-    subjects = [Subject("ML", 5, 1)]
-    import ai_assistant.agents.timetable_core as tc
-    old_max = tc.MAX_SUBJECT_HOURS
-    tc.MAX_SUBJECT_HOURS = 2.0
-    try:
-        tt = generate_timetable(subjects, 6.0)
-        ml_hours = sum(s.end_hour - s.start_hour for s in tt.schedule if s.subject == "ML")
-        assert_equal(ml_hours <= 2.0 + 0.01, True)
-        print("  PASSED")
-    finally:
-        tc.MAX_SUBJECT_HOURS = old_max
+    tt_capped = generate_timetable(subjects, 6.0, max_subject_hours=2.0)
+    ml_hours = sum(s.end_hour - s.start_hour for s in tt_capped.schedule if s.subject == "ML")
+    assert ml_hours == pytest.approx(2.0)
+    assert tt_capped.total_hours == pytest.approx(2.0)
+
+
+def test_timetable_duplicate_subjects_rejected():
+    with pytest.raises(ValueError, match="Duplicate"):
+        generate_timetable([Subject("ML", 5, 2), Subject("ml", 3, 4)], 4.0)
+
+
+def test_format_time_precision():
+    assert format_time(9.0) == "09:00"
+    assert format_time(9.25) == "09:15"
+    assert format_time(9.999999) == "10:00"
+    assert format_time(24.5) == "00:30"
+
+
+def test_timetable_from_fixture():
+    subjects = [Subject(name, int(diff), int(days)) for name, diff, days in _load_csv_rows("subjects.csv")]
+    tt = generate_timetable(subjects, 8.0)
+    assert tt.total_hours == pytest.approx(8.0)
+    assert len(tt.subjects_covered) == len(subjects)
+
 
 def test_campus_empty_shutdown():
-    print_test_header("CampusAgent - Empty Room Shutdown")
     readings = [SensorReading(BuildingZone.SJT_BLOCK, 0, True, True, 10, False)]
     actions = process_readings(readings)
     act_types = {a["action"] for a in actions}
-    assert_equal("TURN_OFF_AC" in act_types, True)
-    assert_equal("TURN_OFF_LIGHTS" in act_types, True)
-    print("  PASSED")
+    assert "TURN_OFF_AC" in act_types
+    assert "TURN_OFF_LIGHTS" in act_types
 
-def test_campus_overcrowd():
-    print_test_header("CampusAgent - Overcrowd Flag")
-    readings = [SensorReading(BuildingZone.PRP_BLOCK, 90, True, True, 60, True)]
-    actions = process_readings(readings)
-    act_types = {a["action"] for a in actions}
-    assert_equal("FLAG_OVERCROWDED" in act_types, True)
-    print("  PASSED")
 
-def test_campus_quiet_space():
-    print_test_header("CampusAgent - Quiet Space Recommendation")
+def test_campus_overcrowd_and_quiet_space():
     readings = [
         SensorReading(BuildingZone.PERIYAR_LIBRARY, 30, True, True, 35, True),
         SensorReading(BuildingZone.TT_BLOCK, 45, True, True, 50, True),
+        SensorReading(BuildingZone.PRP_BLOCK, 90, True, True, 60, True),
     ]
-    rec = recommend_study_space(readings)
-    assert_equal(rec, BuildingZone.PERIYAR_LIBRARY)
-    print("  PASSED")
+    actions = process_readings(readings)
+    assert any(a["action"] == "FLAG_OVERCROWDED" and a["zone"] == "PRP Block" for a in actions)
+    assert recommend_study_space(readings) == BuildingZone.PERIYAR_LIBRARY
 
-def test_campus_no_quiet():
-    print_test_header("CampusAgent - No Quiet Space")
+
+def test_campus_no_quiet_and_shuttle():
     readings = [
         SensorReading(BuildingZone.PERIYAR_LIBRARY, 85, True, True, 60, True),
-        SensorReading(BuildingZone.TT_BLOCK, 90, True, True, 70, True),
+        SensorReading(BuildingZone.SJT_BLOCK, 20, True, True, 50, False),
     ]
-    rec = recommend_study_space(readings)
-    assert_equal(rec, None)
-    print("  PASSED")
+    assert recommend_study_space(readings) is None
+    assert check_shuttle(readings, BuildingZone.PERIYAR_LIBRARY) == "Available"
+    assert check_shuttle(readings, BuildingZone.SJT_BLOCK) == "Not Available"
+    assert check_shuttle(readings, BuildingZone.TT_BLOCK) == "Unknown zone"
 
-def test_campus_shuttle():
-    print_test_header("CampusAgent - Shuttle Check")
+
+def test_campus_from_fixture():
+    zone_by_value = {z.value: z for z in BuildingZone}
     readings = [
-        SensorReading(BuildingZone.PERIYAR_LIBRARY, 50, True, True, 40, True),
-        SensorReading(BuildingZone.SJT_BLOCK, 20, True, True, 30, False),
+        SensorReading(
+            zone=zone_by_value[zone],
+            occupancy_percent=int(occ),
+            ac_on=ac.lower() == "true",
+            lights_on=lights.lower() == "true",
+            noise_level=int(noise),
+            shuttle_available=shuttle.lower() == "true",
+        )
+        for zone, occ, ac, lights, noise, shuttle in _load_csv_rows("campus_readings.csv")
     ]
-    assert_equal(check_shuttle(readings, BuildingZone.PERIYAR_LIBRARY), "Available")
-    assert_equal(check_shuttle(readings, BuildingZone.SJT_BLOCK), "Not Available")
-    assert_equal(check_shuttle(readings, BuildingZone.TT_BLOCK), "Unknown zone")
-    print("  PASSED")
+    actions = process_readings(readings)
+    assert len(actions) >= 4
+    assert recommend_study_space(readings) == BuildingZone.SJT_BLOCK
 
-def test_tutor_basic():
-    print_test_header("TutorAgent - Basic Classification")
-    level = classify_level(StudentMetrics(25, 110))
-    assert_equal(level, ProficiencyLevel.BASIC)
-    print("  PASSED")
 
-def test_tutor_intermediate():
-    print_test_header("TutorAgent - Intermediate Classification")
-    level = classify_level(StudentMetrics(55, 65))
-    assert_equal(level, ProficiencyLevel.INTERMEDIATE)
-    print("  PASSED")
+def test_tutor_classification_and_content():
+    assert classify_level(StudentMetrics(25, 110)) == ProficiencyLevel.BASIC
+    assert classify_level(StudentMetrics(55, 65)) == ProficiencyLevel.INTERMEDIATE
+    assert classify_level(StudentMetrics(88, 28)) == ProficiencyLevel.ADVANCED
 
-def test_tutor_advanced():
-    print_test_header("TutorAgent - Advanced Classification")
-    level = classify_level(StudentMetrics(88, 28))
-    assert_equal(level, ProficiencyLevel.ADVANCED)
-    print("  PASSED")
-
-def test_tutor_content():
-    print_test_header("TutorAgent - Content Generation")
     for lvl in ProficiencyLevel:
-        c = get_content("Test", lvl)
-        assert_equal(c.level, lvl)
-        assert_equal("Test" in c.explanation, True)
-        assert_equal(len(c.example) > 0, True)
-        assert_equal(len(c.exercise) > 0, True)
-    print("  PASSED")
+        content = get_content("Test", lvl)
+        assert content.level == lvl
+        assert "Test" in content.explanation
+        assert len(content.example) > 0
+        assert len(content.exercise) > 0
 
-def test_rule_change():
-    print_test_header("Rule Change Demo - Execution")
-    from ai_assistant.agents.timetable_core import demo_rule_change
+    with pytest.raises(ValueError):
+        get_content("   ", ProficiencyLevel.BASIC)
+
+
+def test_tutor_from_fixture():
+    for label, score, rt in _load_csv_rows("student_metrics.csv"):
+        level = classify_level(StudentMetrics(float(score), float(rt)))
+        assert isinstance(level, ProficiencyLevel), f"Unexpected level for {label}"
+
+
+def test_rule_change_demo_runs():
     demo_rule_change()
-    print("  PASSED")
-
-def run_all():
-    print(f"\n{'#'*70}")
-    print(f"REG_NO: {REG_NO}")
-    print(f"VIT AI ASSISTANT - MODULAR TEST SUITE")
-    print(f"BACSE205 Assessment 1")
-    print(f"{'#'*70}")
-
-    tests = [
-        test_timetable_basic,
-        test_timetable_zero_hours,
-        test_timetable_empty_subjects,
-        test_timetable_breaks,
-        test_timetable_max_cap,
-        test_campus_empty_shutdown,
-        test_campus_overcrowd,
-        test_campus_quiet_space,
-        test_campus_no_quiet,
-        test_campus_shuttle,
-        test_tutor_basic,
-        test_tutor_intermediate,
-        test_tutor_advanced,
-        test_tutor_content,
-        test_rule_change,
-    ]
-
-def run_all():
-    print(f"\n{'#'*70}")
-    print(f"REG_NO: {REG_NO}")
-    print(f"VIT AI ASSISTANT - MODULAR TEST SUITE")
-    print(f"BACSE205 Assessment 1")
-    print(f"{'#'*70}")
-
-    tests = [
-        test_timetable_basic,
-        test_timetable_zero_hours,
-        test_timetable_empty_subjects,
-        test_timetable_breaks,
-        test_timetable_max_cap,
-        test_campus_empty_shutdown,
-        test_campus_overcrowd,
-        test_campus_quiet_space,
-        test_campus_no_quiet,
-        test_campus_shuttle,
-        test_tutor_basic,
-        test_tutor_intermediate,
-        test_tutor_advanced,
-        test_tutor_content,
-        test_rule_change,
-    ]
-
-    passed = failed = 0
-    for t in tests:
-        try:
-            t()
-            passed += 1
-        except Exception as e:
-            failed += 1
-            print(f"  FAILED: {e}")
-
-    print(f"\n{'='*70}")
-    print(f"REG_NO: {REG_NO}")
-    print(f"TEST SUMMARY: {passed} passed, {failed} failed")
-    print(f"{'='*70}")
-    if failed:
-        sys.exit(1)
-
-if __name__ == "__main__":
-    run_all()
